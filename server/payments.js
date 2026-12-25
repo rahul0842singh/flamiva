@@ -7,7 +7,7 @@ export function signatureMatches(message,signature,secret){
  const expected=createHmac('sha256',secret).update(message).digest();
  return timingSafeEqual(expected,Buffer.from(signature,'hex'));
 }
-export function createPayments({repository,gateway,keyId,secret,webhookSecret,notifications}){
+export function createPayments({repository,gateway,keyId,secret,webhookSecret,notifications,orderAlerts}){
  const enabled=Boolean(gateway&&keyId&&secret);
  const requireGateway=()=>{if(!enabled)fail('Payments are not configured yet. Please contact Flamiva.',503)};
  const find=async(id,identity)=>{const state=await repository.read();const order=state.orders.find(o=>o.razorpayOrderId===id);if(!order||identity&&order.userId!==identity.userId)fail('Payment order not found.',404);return order};
@@ -33,10 +33,12 @@ export function createPayments({repository,gateway,keyId,secret,webhookSecret,no
    // Never silently fulfil an order whose reservation was released by an administrator.
    const review=saved.restocked||['cancelled','returned'].includes(saved.status);
    Object.assign(saved,{paymentStatus:'paid',paymentReview:review,razorpayPaymentId:payment.id,paidAt:new Date().toISOString()});
+   if(orderAlerts && !review && saved.paymentMode==='live') saved.whatsappAlert={next:Date.now(),attempts:0};
    if(!review&&saved.paymentMode!=='test')saved.confirmationEmail={status:'pending',attempts:0,nextAttemptAt:saved.paidAt};
    saved.events.push({at:saved.paidAt,text:review?'Payment captured after cancellation; manual review/refund required.':'Razorpay payment captured and verified.'});
    return d;
   });
+  if(orderAlerts) void orderAlerts().catch(()=>console.error("Order alert worker failed"));
   if(notifications)void notifications.process().catch(()=>console.error('Confirmation email worker failed'));
   return {order:state.orders.find(o=>o.id===order.id),paid:true};
  }
