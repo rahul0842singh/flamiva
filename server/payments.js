@@ -33,7 +33,7 @@ export function createPayments({repository,gateway,keyId,secret,webhookSecret,no
    // Never silently fulfil an order whose reservation was released by an administrator.
    const review=saved.restocked||['cancelled','returned'].includes(saved.status);
    Object.assign(saved,{paymentStatus:'paid',paymentReview:review,razorpayPaymentId:payment.id,paidAt:new Date().toISOString()});
-   if(orderAlerts && !review && saved.paymentMode==='live') saved.whatsappAlert={next:Date.now(),attempts:0};
+   if(orderAlerts && !review && saved.paymentMode==='live') saved.telegramAlert={next:Date.now(),attempts:0};
    if(!review&&saved.paymentMode!=='test')saved.confirmationEmail={status:'pending',attempts:0,nextAttemptAt:saved.paidAt};
    saved.events.push({at:saved.paidAt,text:review?'Payment captured after cancellation; manual review/refund required.':'Razorpay payment captured and verified.'});
    return d;
