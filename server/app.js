@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {publicProductImages,readProductImage} from './productImages.js';
 import {validateSupport} from './support.js';
 import {validateBulk,bulkStatuses} from '../src/bulkModel.js';
@@ -25,6 +26,28 @@ export function createApp({repository,authenticate,origins,payments,notification
  app.post('/api/verify-payment',session,paymentReady,paymentLimit,async(req,res)=>res.json(await payments.verify(req.body||{},req.identity)));
  app.get('/api/payment-status/:id',session,paymentReady,paymentLimit,async(req,res)=>res.json(await payments.status(req.params.id,req.identity)));
  app.get('/api/me',session,(req,res)=>res.json({userId:req.identity.userId,isAdmin:req.identity.isAdmin}));
+
+ app.get('/api/addresses',session,async(req,res)=>res.json(await repository.listAddresses(req.identity.userId)));
+ app.post('/api/addresses',session,async(req,res)=>{
+  const input=req.body||{};
+  const fields=['label','address','city','region','postal'];
+  if(fields.some(key=>typeof input[key]!=='string'||input[key].trim().length>180)||!input.address.trim()||!input.city.trim()||!input.region.trim()||! /^[1-9][0-9]{5}$/.test(input.postal.trim()))fail('Enter a complete address and a valid Indian PIN code.');
+  const record=Object.fromEntries(fields.map(key=>[key,input[key].trim()]));
+  record.id=randomUUID();
+  record.country='India';
+  const result=await repository.createAddress(req.identity.userId,record);
+  res.status(201).json(result);
+ });
+ app.put('/api/addresses/:id',session,async(req,res)=>{
+  const input=req.body||{};
+  const fields=['label','address','city','region','postal'];
+  if(fields.some(key=>typeof input[key]!=='string'||input[key].trim().length>180)||!input.address.trim()||!input.city.trim()||!input.region.trim()||! /^[1-9][0-9]{5}$/.test(input.postal.trim()))fail('Enter a complete address and a valid Indian PIN code.');
+  const record=Object.fromEntries(fields.map(key=>[key,input[key].trim()]));
+  record.country='India';
+  const result=await repository.updateAddress(req.identity.userId,req.params.id,record);
+  if(!result)fail('Address not found.',404);
+  res.json(result);
+ });
  app.get('/api/orders',session,async(req,res)=>{if(repository.ownedOrders)return res.json(await repository.ownedOrders(req.identity.userId));const d=await repository.read();res.json(d.orders.filter(o=>o.userId===req.identity.userId))});
  app.post('/api/orders',session,rateLimit({windowMs:60000,limit:10,legacyHeaders:false}),async(req,res)=>{const d=await repository.transact(current=>placeOrder(current,req.body,req.identity));res.status(201).json({order:d.orders.find(o=>o.userId===req.identity.userId&&o.requestKey===req.body.requestKey),store:publicState(d)})});
  app.get('/api/admin/state',session,admin,async(req,res)=>res.json({...await repository.read(),services:{confirmationEmail:notifications?.config()||{enabled:false}}}));
