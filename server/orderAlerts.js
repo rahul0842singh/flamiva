@@ -13,7 +13,7 @@ export function createOrderAlerts(repository, env = process.env, send = fetch) {
       const now = Date.now();
       const claim = randomUUID();
       const order = await orders.findOneAndUpdate({
-        paymentStatus: 'paid', paymentMode: 'live', paymentReview: {$ne: true},
+        paymentStatus: 'paid', paymentMode: {$in: ['live', 'test']}, paymentReview: {$ne: true},
         adminDeleted: {$ne: true}, status: {$nin: ['cancelled', 'returned']},
         'telegramAlert.next': {$lte: now}, 'telegramAlert.attempts': {$lt: 5}
       }, {
@@ -22,7 +22,7 @@ export function createOrderAlerts(repository, env = process.env, send = fetch) {
       }, {returnDocument: 'after'});
       if (!order) return;
 
-      const body = JSON.stringify({chat_id: chatId, text: `New Flamiva order\nOrder ID: ${order.id}\nAmount: ₹${(order.paymentAmount / 100).toFixed(2)}\nPayment received.`});
+      const body = JSON.stringify({chat_id: chatId, text: `${order.paymentMode === 'test' ? 'TEST order — no real payment' : 'New Flamiva order'}\nOrder ID: ${order.id}\nAmount: ₹${(order.paymentAmount / 100).toFixed(2)}\nPayment received.`});
       let accepted = false;
       try {
         const response = await send('https://api.telegram.org/bot' + token + '/sendMessage', {
