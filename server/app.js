@@ -1,3 +1,4 @@
+import {registerRatings} from './ratings.js';
 import {randomUUID} from 'node:crypto';
 import {publicProductImages,readProductImage} from './productImages.js';
 import {validateSupport} from './support.js';
@@ -14,6 +15,7 @@ export function createApp({repository,authenticate,origins,payments,notification
  app.get('/api/product-images/:id/:index/:hash',async(req,res)=>{const product=await repository.publicProduct(req.params.id);const image=readProductImage(product,req.params.index,req.params.hash);if(!image)return res.sendStatus(404);res.set('Cross-Origin-Resource-Policy','cross-origin');res.set('Cache-Control','public, max-age=31536000, immutable');res.type(image.type).send(image.bytes)});
  const session=async(req,res,next)=>{req.identity=await authenticate(req);if(!req.identity?.userId)fail('Sign in to continue.',401);next()};
  const admin=(req,res,next)=>{if(!req.identity.isAdmin)fail('Administrator access required.',403);next()};
+ registerRatings(app,repository,session,admin);
  app.post('/api/support',rateLimit({windowMs:3600000,limit:5,legacyHeaders:false,message:{error:'Too many messages. Please try again later.'}}),async(req,res)=>{
   const details=validateSupport(req.body);
   if(!notifications?.config().enabled)fail('Email support is temporarily unavailable.',503);
